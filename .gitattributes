@@ -1,0 +1,2 @@
+*.tex linguist-detectable=true
+*.gp  linguist-language=Gnuplot linguist-detectable=true
