@@ -1,0 +1,473 @@
+\documentclass{article}
+
+% Language setting (Bahasa Indonesia, diatur manual agar tidak bergantung pada paket babel-indonesian)
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\renewcommand{\abstractname}{Abstrak}
+\renewcommand{\refname}{Daftar Pustaka}
+\renewcommand{\figurename}{Gambar}
+\renewcommand{\tablename}{Tabel}
+\renewcommand{\contentsname}{Daftar Isi}
+
+% Set page size and margins
+\usepackage[a4paper,top=2cm,bottom=2cm,left=3cm,right=3cm,marginparwidth=1.75cm]{geometry}
+
+% Useful packages
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{tikz}
+\usepackage{figures/gnuplot-lua-tikz} % grafik Gnuplot (terminal tikz)
+\usetikzlibrary{arrows.meta,positioning,calc}
+\usepackage[colorlinks=true, allcolors=blue]{hyperref}
+\captionsetup{font=small,labelfont=bf}
+\setlength{\parindent}{1.5em}
+\sloppy
+\emergencystretch=2em
+
+\title{Pengaruh Torsi Pengencangan terhadap Tegangan Puntir pada Baut Berulir M8 Menggunakan Pemodelan Matematis dan Simulasi Numerik}
+\author{Fadhil Alauddin, Muhammad Almas Teja Permana}
+\date{Desember 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Baut dikencangkan dengan kunci torsi, sehingga torsi yang diberikan tangan ikut memuntir batang baut. Penelitian ini mempelajari pengaruh variasi torsi pengencangan terhadap tegangan puntir pada baut M8\,$\times$\,1,25 kelas 8.8. Model disusun dari konsep momen gaya dan kesetimbangan momen pada Modul Dinamika Rotasi. Torsi kunci dihitung dengan $T=rF\sin\theta$, sebagian torsi itu ($\eta T$) diteruskan ke batang baut, dan tegangan puntirnya diturunkan dengan menjumlahkan torsi cincin-cincin tipis pada penampang baut sehingga diperoleh $\tau=16\eta T/(\pi d_3^3)$. Model dijalankan dengan Python untuk $T=0$--$50$\,N\,m, fraksi torsi $\eta=0{,}4$; $0{,}5$; $0{,}6$, panjang lengan kunci $r=0{,}15$; $0{,}20$; $0{,}25$\,m, dan sudut tarikan $\theta=0^\circ$--$180^\circ$, lalu digambarkan dengan Gnuplot. Hasilnya, tegangan puntir naik sebanding dengan torsi, yaitu 9,42\,MPa untuk setiap 1\,N\,m pada $\eta=0{,}5$. Torsi 25\,N\,m menghasilkan $\tau=235{,}4$\,MPa dengan faktor keamanan 1,57 terhadap luluh geser. Torsi maksimum agar faktor keamanan tidak kurang dari 1,5 adalah 32,7; 26,1; dan 21,8\,N\,m untuk $\eta=0{,}4$; $0{,}5$; $0{,}6$. Hasil program sama dengan perhitungan manual, dan integrasi numerik menuju nilai analitik dengan galat yang turun sebanding $N^{-2}$. Ketidakpastian terbesar berasal dari nilai $\eta$ yang dipengaruhi gesekan, bukan dari ketelitian kunci torsi.
+\end{abstract}
+
+%======================================================================
+\section{Pendahuluan}
+\subsection{Latar Belakang}
+Baut berulir dipakai untuk menyambung komponen mesin, rangka, dan dudukan sensor. Baut biasanya dikencangkan dengan kunci pas atau kunci torsi. Gaya tangan yang bekerja pada gagang kunci menghasilkan momen gaya (torsi) terhadap sumbu baut. Torsi inilah yang memutar mur sampai sambungan terjepit.
+
+Modul Dinamika Rotasi membahas peristiwa ini sebagai contoh momen gaya: torsi yang kurang membuat sambungan longgar akibat getaran, sedangkan torsi yang berlebih dapat merusak baut \cite{modul}. Selama pengencangan, sebagian torsi kunci diteruskan melalui ulir ke batang baut sehingga batang baut terpuntir. Puntiran ini menimbulkan tegangan geser yang disebut tegangan puntir. Jika tegangan puntir melampaui kekuatan bahan, baut dapat mengalami deformasi permanen atau patah ketika dikencangkan.
+
+Besar torsi bergantung pada cara teknisi memegang kunci: panjang lengan, besar gaya, dan arah tarikan \cite{modul}. Karena itu, hubungan antara cara pemberian torsi dan tegangan puntir perlu dipahami secara kuantitatif. Penelitian ini memodelkan hubungan tersebut secara matematis, lalu menghitungnya dengan simulasi numerik Python dan menyajikan hasilnya dalam grafik Gnuplot.
+
+\subsection{Rumusan Masalah}
+\begin{enumerate}
+  \item Bagaimana pengaruh variasi torsi pengencangan terhadap tegangan puntir pada batang baut M8\,$\times$\,1,25?
+  \item Bagaimana panjang lengan kunci, besar gaya tangan, dan sudut tarikan memengaruhi torsi pengencangan dan tegangan puntir yang dihasilkan?
+  \item Berapa torsi pengencangan maksimum agar tegangan puntir tetap berada di bawah tegangan izin baut?
+\end{enumerate}
+
+\subsection{Tujuan Penelitian}
+\begin{enumerate}
+  \item Menentukan hubungan antara torsi pengencangan dan tegangan puntir pada batang baut M8\,$\times$\,1,25.
+  \item Menganalisis pengaruh panjang lengan kunci, gaya tangan, dan sudut tarikan terhadap torsi dan tegangan puntir.
+  \item Menentukan torsi pengencangan maksimum yang aman terhadap luluh geser dengan faktor keamanan 1,5.
+\end{enumerate}
+
+\subsection{Batasan Masalah}
+\begin{enumerate}
+  \item Objek penelitian adalah baut metrik M8\,$\times$\,1,25 kelas 8.8.
+  \item Besaran yang dianalisis hanya tegangan puntir pada batang baut. Tegangan tarik akibat gaya jepit dan kekuatan ulir tidak dianalisis.
+  \item Pengencangan dianggap berlangsung lambat, sehingga mur dan baut berada dalam kesetimbangan momen ($\sum\tau\approx0$).
+  \item Bahan baut dianggap elastis linear dan penampang batang dianggap lingkaran pejal berdiameter inti ulir $d_3$.
+  \item Penelitian berupa simulasi numerik dan belum disertai pengujian eksperimental.
+\end{enumerate}
+
+%======================================================================
+\section{Tinjauan Pustaka}
+
+\subsection{Momen Gaya (Torsi)}
+Momen gaya atau torsi adalah ukuran kemampuan sebuah gaya untuk mengubah keadaan rotasi benda terhadap suatu sumbu \cite{modul,halliday}. Untuk gaya $F$ yang bekerja pada jarak $r$ dari sumbu dan membentuk sudut $\theta$ terhadap lengan, besar torsinya adalah
+\begin{equation}
+  T = rF\sin\theta = F\,d_\perp ,\qquad d_\perp = r\sin\theta ,
+  \label{eq:torsi}
+\end{equation}
+dengan $d_\perp$ lengan momen, yaitu jarak tegak lurus dari sumbu ke garis kerja gaya. Torsi maksimum diperoleh saat gaya tegak lurus gagang ($\theta=90^\circ$). Gaya yang searah gagang ($\theta=0^\circ$) tidak menghasilkan torsi sama sekali. Satuan torsi adalah N\,m.
+
+Modul memakai kunci torsi sebagai contoh. Kunci sepanjang 0,25\,m yang ditarik dengan gaya 120\,N pada sudut $60^\circ$ hanya memberikan torsi 26,0\,N\,m. Nilai ini lebih kecil daripada torsi yang disyaratkan, yaitu 28\,N\,m, karena hanya komponen gaya yang tegak lurus gagang yang memutar baut \cite{modul}.
+
+\subsection{Torsi Resultan}
+Bila beberapa gaya bekerja pada satu benda, torsi totalnya adalah jumlah torsi masing-masing gaya terhadap sumbu yang sama \cite{modul}:
+\begin{equation}
+  T_{\mathrm{net}} = \sum_i r_i F_i \sin\theta_i .
+  \label{eq:resultan}
+\end{equation}
+Persamaan ini dipakai pada Subbab~\ref{sec:model} untuk menurunkan tegangan puntir. Penampang baut dibagi menjadi banyak elemen, lalu torsi semua elemen dijumlahkan.
+
+\subsection{Kesetimbangan Momen Gaya}
+Benda tegar berada dalam kesetimbangan bila resultan gaya dan resultan torsinya nol, $\sum F=0$ dan $\sum\tau=0$ \cite{modul}. Pada pengencangan yang lambat, mur berputar hampir tanpa percepatan sudut. Karena itu, torsi kunci pada mur diimbangi oleh dua torsi lawan: torsi gesek pada dudukan mur dan torsi pada ulir. Torsi pada ulir diteruskan ke batang baut dan memuntirnya.
+
+\subsection{Pembagian Torsi Pengencangan}
+Sebagian besar torsi pengencangan habis untuk melawan gesekan. Rousseau dan Bouzid menyatakan bahwa sekitar 90\% torsi masukan dipakai oleh dua komponen gesek, yaitu gesekan pada dudukan mur atau kepala baut dan gesekan pada ulir \cite{rousseau}. Menurut ringkasan dari Universitas Cambridge, untuk koefisien gesek sekitar 0,15, kurang lebih 50\% torsi terserap di dudukan, sekitar 40\% di ulir, dan hanya sekitar 10\% yang menghasilkan gaya jepit \cite{cambridge}.
+
+Torsi yang memuntir batang baut adalah selisih antara torsi kunci dan torsi gesek dudukan \cite{croccolo}. Fukuoka dan Takaki mengukur torsi total, gaya aksial, dan torsi gesek ulir secara terpisah selama pengencangan, sehingga pembagian torsi ini dapat ditentukan dari percobaan \cite{fukuoka}. Dalam laporan ini, bagian torsi yang memuntir batang baut dinyatakan dengan fraksi $\eta$. Berdasarkan pembagian di atas, $\eta$ bernilai sekitar 0,5.
+
+\subsection{Baut M8 dan Sifat Bahannya}
+Baut M8\,$\times$\,1,25 memiliki diameter nominal $d=8$\,mm dan kisar $P=1{,}25$\,mm. Diameter inti ulir luarnya adalah $d_3=d-1{,}226869P=6{,}466$\,mm \cite{iso724}. Penampang inti ini merupakan bagian terkecil batang berulir, sehingga dipakai untuk menghitung tegangan puntir.
+
+Baut kelas 8.8 berdiameter sampai 16\,mm memiliki kekuatan luluh nominal $R_e=640$\,MPa dan kekuatan tarik $R_m=800$\,MPa \cite{iso898}. Untuk bahan ulet, kekuatan luluh geser diperkirakan $\tau_y=0{,}577R_e$ \cite{shigley}, sehingga $\tau_y=369{,}3$\,MPa.
+
+\subsection{Tegangan Puntir}
+Batang lingkaran yang dipuntir oleh torsi mengalami tegangan geser. Tegangan ini nol di sumbu, naik sebanding dengan jarak dari sumbu, dan mencapai nilai terbesar di permukaan batang \cite{shigley}. Penurunan rumusnya dibahas pada Subbab~\ref{sec:model} dengan memakai konsep torsi resultan dari modul.
+
+\subsection{Pengukuran Torsi}
+Di lapangan, torsi pengencangan diatur dengan kunci torsi. Syarat unjuk kerja dan deviasi maksimum yang diizinkan untuk kunci torsi tangan diatur dalam ISO 6789-1 \cite{iso6789}. Torsi pada poros juga dapat diukur dengan transduser torsi berbasis \textit{strain gauge} yang mendeteksi regangan puntir \cite{modul}. Kalibrasi transduser seperti ini merupakan bidang metrologi tersendiri \cite{klaus}.
+
+\subsection{Simulasi Numerik dengan Python}
+Komputasi membantu menjawab pertanyaan ``bagaimana jika'' dengan cepat. Satu nilai pada program cukup diubah, lalu seluruh perhitungan dapat diulang \cite{modul}. Modul juga menganjurkan agar program selalu diuji dengan kasus yang jawabannya sudah diketahui. Contohnya adalah verifikasi integral numerik pada program K-2 \cite{modul}. Kedua prinsip ini dipakai dalam penelitian ini.
+
+%======================================================================
+\section{Metodologi Penelitian}
+
+\subsection{Jenis Penelitian}
+Penelitian ini merupakan simulasi numerik berbasis model fisika. Model diturunkan dari momen gaya dan kesetimbangan momen. Model itu kemudian dihitung dengan Python untuk berbagai nilai parameter dan hasilnya digambarkan dengan Gnuplot.
+
+\subsection{Objek dan Parameter Penelitian}
+Objek penelitian adalah baut M8\,$\times$\,1,25 kelas 8.8 yang dikencangkan dengan kunci torsi tangan. Tabel~\ref{tab:parameter} memuat parameter beserta sumbernya.
+
+\begin{table}[H]
+\centering
+\caption{Parameter model dan asal nilainya.}
+\label{tab:parameter}
+\begin{tabular}{llll}
+\toprule
+Parameter & Simbol & Nilai & Sumber \\
+\midrule
+Diameter nominal & $d$ & 8\,mm & ISO 724 \cite{iso724} \\
+Kisar ulir & $P$ & 1,25\,mm & ISO 724 \cite{iso724} \\
+Diameter inti ulir & $d_3$ & 6,466\,mm & $d-1{,}226869P$ \cite{iso724} \\
+Kekuatan luluh kelas 8.8 & $R_e$ & 640\,MPa & ISO 898-1 \cite{iso898} \\
+Kekuatan luluh geser & $\tau_y$ & 369,3\,MPa & $0{,}577R_e$ \cite{shigley} \\
+Faktor keamanan minimum & $n_{\min}$ & 1,5 & ditetapkan peneliti \\
+Tegangan izin & $\tau_{\mathrm{izin}}$ & 246,2\,MPa & $\tau_y/n_{\min}$ \\
+Fraksi torsi pada batang & $\eta$ & 0,4; 0,5; 0,6 & sekitar 0,5 \cite{cambridge,croccolo} \\
+Panjang lengan kunci & $r$ & 0,15; 0,20; 0,25\,m & ukuran kunci umum \\
+Gaya tangan & $F$ & 0--250\,N & ditetapkan peneliti \\
+Sudut tarikan & $\theta$ & $0^\circ$--$180^\circ$ & Modul, Contoh Soal 1.4 \cite{modul} \\
+Kasus acuan & $r,F,\theta$ & 0,20\,m; 125\,N; $90^\circ$ & ditetapkan peneliti \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Variabel Penelitian}
+\begin{itemize}
+  \item \textbf{Variabel bebas:} torsi pengencangan $T$ (0--50\,N\,m), yang diatur melalui gaya tangan $F$, panjang lengan $r$, dan sudut tarikan $\theta$; serta fraksi torsi $\eta$.
+  \item \textbf{Variabel terikat:} tegangan puntir maksimum $\tau$ dan faktor keamanan $n$.
+  \item \textbf{Variabel kontrol:} ukuran baut M8\,$\times$\,1,25, diameter inti $d_3$, dan kekuatan luluh bahan $R_e$.
+\end{itemize}
+
+\subsection{Asumsi}
+\begin{enumerate}
+  \item Mur diputar perlahan sehingga berlaku kesetimbangan momen.
+  \item Fraksi $\eta$ tetap selama pengencangan.
+  \item Bahan baut elastis linear dan homogen, sehingga tegangan geser naik linear terhadap jarak dari sumbu.
+  \item Penampang terlemah adalah lingkaran pejal berdiameter $d_3$. Pemusatan tegangan pada kaki ulir diabaikan.
+  \item Tegangan tarik akibat gaya jepit tidak diperhitungkan.
+\end{enumerate}
+
+\subsection{Diagram Sistem}
+Gambar~\ref{fig:diagram} menunjukkan sistem yang dimodelkan. Pada bagian (a), gaya tangan $F$ bekerja pada ujung kunci sepanjang $r$ dengan sudut $\theta$ terhadap gagang. Pada bagian (b), torsi kunci $T$ terbagi menjadi torsi gesek dudukan $(1-\eta)T$ dan torsi ulir $\eta T$. Torsi ulir inilah yang memuntir batang baut. Bagian (c) memperlihatkan penampang baut yang dibagi menjadi cincin tipis untuk penurunan rumus.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[>=Stealth, font=\small]
+  % (a) kunci dan gaya
+  \begin{scope}
+    \fill[gray!25] (0,0) circle (0.45);
+    \draw[thick] (0,0) circle (0.45);
+    \fill (0,0) circle (1.2pt);
+    \draw[thick, fill=gray!10] (0.4,-0.13) rectangle (3.3,0.13);
+    \draw[->, very thick, red!70!black] (3.15,0) -- ++(120:1.4) node[above] {$F$};
+    \draw (3.15,0) ++(0.45,0) arc (0:120:0.45);
+    \node at (3.55,0.45) {$\theta$};
+    \draw[dashed] (3.15,0) -- ++(0.75,0);
+    \draw[<->] (0,-0.75) -- node[below] {$r$} (3.15,-0.75);
+    \draw[dashed, blue!60!black] (0,0) -- node[pos=0.55, above, sloped, font=\scriptsize] {$d_\perp=r\sin\theta$} ($(3.15,0)!(0,0)!(3.15,0)+(120:1.4)$);
+    \draw[->, thick, blue!60!black] (0.75,0.55) arc (35:150:0.9);
+    \node[blue!60!black] at (-0.35,1.15) {$T$};
+    \node at (1.5,-1.45) {(a) Kunci dan gaya tangan};
+  \end{scope}
+  % (b) aliran torsi
+  \begin{scope}[xshift=5.6cm, yshift=0.6cm]
+    \node[draw, rounded corners, fill=blue!8, minimum width=2.6cm] (k) at (1.3,0.6) {Torsi kunci $T=rF\sin\theta$};
+    \node[draw, rounded corners, fill=gray!12, minimum width=2.4cm, align=center] (g) at (0,-0.9) {Gesek dudukan\\$(1-\eta)T$};
+    \node[draw, rounded corners, fill=orange!15, minimum width=2.4cm, align=center] (u) at (2.7,-0.9) {Ulir $\to$ batang\\$T_b=\eta T$};
+    \draw[->, thick] (k) -- (g);
+    \draw[->, thick] (k) -- (u);
+    \node at (1.3,-2.05) {(b) Pembagian torsi pada mur};
+  \end{scope}
+\end{tikzpicture}
+
+\vspace{2mm}
+\begin{tikzpicture}[>=Stealth, font=\small]
+  % (c) penampang dan cincin
+  \fill[gray!15] (0,0) circle (1.5);
+  \draw[thick] (0,0) circle (1.5);
+  \fill[orange!45] (0,0) circle (1.0);
+  \fill[gray!15] (0,0) circle (0.82);
+  \draw (0,0) circle (1.0); \draw (0,0) circle (0.82);
+  \fill (0,0) circle (1.2pt);
+  \draw[->] (0,0) -- node[above, pos=0.55] {$\rho$} (-0.91,0);
+  \draw[->] (0,0) -- (1.06,-1.06); \node at (1.75,-1.25) {$R=d_3/2$};
+  \foreach \a in {30,90,150,210,270,330}
+    \draw[->, thick, red!70!black] (\a:0.91) -- ++(\a+90:0.45);
+  \node[red!70!black] at (1.55,1.2) {$\tau(\rho)$};
+  \node[align=left] at (4.3,0.1) {cincin: luas $dA=2\pi\rho\,d\rho$\\gaya $dF=\tau(\rho)\,dA$\\torsi $dT=\rho\,dF$};
+  \node at (1.4,-2.0) {(c) Penampang inti baut dibagi menjadi cincin};
+\end{tikzpicture}
+\caption{Diagram sistem: (a) gaya tangan pada kunci menghasilkan torsi terhadap sumbu baut; (b) torsi kunci terbagi ke gesek dudukan dan ke ulir; (c) penampang baut dibagi menjadi cincin tipis untuk menurunkan tegangan puntir.}
+\label{fig:diagram}
+\end{figure}
+
+\subsection{Dasar Pemodelan Matematis}
+\label{sec:model}
+Model terdiri atas empat langkah. Setiap langkah hanya memakai satu konsep.
+
+\paragraph{Langkah 1 -- Torsi kunci.} Dari Persamaan~\eqref{eq:torsi}, torsi yang diberikan tangan adalah $T=rF\sin\theta$.
+
+\paragraph{Langkah 2 -- Torsi pada batang baut.} Kesetimbangan momen pada mur memberikan $T = T_{\mathrm{dudukan}} + T_{\mathrm{ulir}}$. Torsi ulir diteruskan ke batang baut, sehingga
+\begin{equation}
+  T_b = \eta\,T .
+  \label{eq:tb}
+\end{equation}
+
+\paragraph{Langkah 3 -- Tegangan puntir.} Penampang inti baut berjari-jari $R=d_3/2$ dibagi menjadi cincin-cincin tipis berjari-jari $\rho$ dan tebal $d\rho$ (Gambar~\ref{fig:diagram}c). Luas sebuah cincin adalah $dA=2\pi\rho\,d\rho$. Langkah ini sama dengan penurunan momen inersia cakram pada modul \cite{modul}. Tegangan geser pada cincin itu adalah $\tau(\rho)$, sehingga gaya geser cincin adalah $dF=\tau(\rho)\,dA$. Gaya ini menyinggung cincin ($\theta=90^\circ$) dengan lengan $\rho$, sehingga torsinya adalah $dT=\rho\,dF$. Torsi seluruh penampang adalah jumlah torsi semua cincin (Persamaan~\ref{eq:resultan}):
+\begin{equation}
+  T_b = \int_0^R \rho\,\tau(\rho)\,2\pi\rho\,d\rho .
+  \label{eq:integral}
+\end{equation}
+Tegangan geser naik linear dari nol di sumbu sampai $\tau$ di permukaan, sehingga $\tau(\rho)=\tau\,\rho/R$. Substitusi ke Persamaan~\eqref{eq:integral} menghasilkan
+\begin{equation}
+  T_b = \frac{2\pi\tau}{R}\int_0^R \rho^3\,d\rho = \frac{2\pi\tau}{R}\cdot\frac{R^4}{4} = \frac{\pi R^3}{2}\,\tau .
+\end{equation}
+Dengan $R=d_3/2$ dan Persamaan~\eqref{eq:tb}, tegangan puntir maksimum adalah
+\begin{equation}
+  \boxed{\;\tau = \frac{16\,\eta\,T}{\pi d_3^{3}} = \frac{\eta\,T}{W_p}\;},\qquad W_p=\frac{\pi d_3^3}{16}=53{,}09\ \text{mm}^3 .
+  \label{eq:tau}
+\end{equation}
+Pemeriksaan satuan: $\dfrac{\text{N\,mm}}{\text{mm}^3}=\dfrac{\text{N}}{\text{mm}^2}=\text{MPa}$. Untuk $\eta=0{,}5$, setiap kenaikan torsi sebesar 1\,N\,m (= 1000\,N\,mm) menaikkan tegangan puntir sebesar $0{,}5\times1000/53{,}09=9{,}42$\,MPa.
+
+\paragraph{Langkah 4 -- Faktor keamanan dan torsi batas.} Faktor keamanan terhadap luluh geser adalah $n=\tau_y/\tau$. Torsi kunci maksimum agar $n\ge n_{\min}$ diperoleh dengan membalik Persamaan~\eqref{eq:tau}:
+\begin{equation}
+  T_{\mathrm{izin}} = \frac{\tau_y\,W_p}{n_{\min}\,\eta}, \qquad F_{\mathrm{izin}} = \frac{T_{\mathrm{izin}}}{r} \quad (\theta=90^\circ).
+  \label{eq:tbatas}
+\end{equation}
+
+\paragraph{Domain keberlakuan.} Persamaan~\eqref{eq:tau} hanya berlaku selama bahan masih elastis ($\tau<\tau_y$), penampang berupa lingkaran pejal, dan fraksi $\eta$ diketahui. Di atas $\tau_y$, tegangan tidak lagi linear terhadap $\rho$, sehingga model tidak berlaku.
+
+\subsection{Tahapan Simulasi Numerik}
+Program \texttt{simulasi\_puntir.py} disusun dari fungsi-fungsi kecil. Fungsi-fungsi itu adalah \texttt{torsi\_kunci}, \texttt{modulus\_polar}, \texttt{tegangan\_puntir}, \texttt{faktor\_keamanan}, \texttt{torsi\_batas}, dan \texttt{torsi\_dari\_cincin}. Semua parameter dikumpulkan dalam satu blok di bagian atas program sehingga mudah diubah. Alur kerjanya ditunjukkan pada Gambar~\ref{fig:alur}. Program \texttt{buat\_tabel.py} mengubah keluaran CSV menjadi tabel LaTeX, sedangkan skrip \texttt{grafik.gp} membuat lima grafik dari CSV yang sama. Cara menjalankan ulang seluruh hasil dijelaskan dalam berkas \texttt{README.md}.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[>=Stealth, font=\small,
+  box/.style={draw, rounded corners, fill=blue!6, minimum width=7.6cm, minimum height=0.62cm, align=center}]
+  \node[box] (a) {Masukkan parameter: $d$, $P$, $R_e$, $n_{\min}$, $\eta$, $r$, $F$, $\theta$};
+  \node[box, below=0.32cm of a] (b) {Hitung $d_3$, $W_p$, $\tau_y$, dan $\tau_{\mathrm{izin}}$};
+  \node[box, below=0.32cm of b] (c) {Verifikasi: contoh manual dan integrasi cincin ($N=2$--$1024$)};
+  \node[box, below=0.32cm of c] (d) {Variasi: $T$ dan $\eta$; $F$ dan $r$; $\theta$ $\Rightarrow$ $\tau$, $n$};
+  \node[box, below=0.32cm of d] (e) {Hitung $T_{\mathrm{izin}}$, $F_{\mathrm{izin}}$, dan propagasi ketidakpastian};
+  \node[box, below=0.32cm of e, fill=orange!12] (f) {Simpan CSV $\to$ tabel LaTeX (Python) dan grafik (Gnuplot)};
+  \foreach \u/\v in {a/b,b/c,c/d,d/e,e/f} \draw[->, thick] (\u) -- (\v);
+\end{tikzpicture}
+\caption{Alur simulasi numerik.}
+\label{fig:alur}
+\end{figure}
+
+\subsection{Skenario Eksperimen Numerik}
+Tiga skenario dijalankan. Pada setiap skenario hanya satu atau dua parameter yang diubah, sedangkan parameter lain dibuat tetap seperti kasus acuan.
+\begin{enumerate}
+  \item \textbf{Variasi torsi dan $\eta$:} $T=0$--$50$\,N\,m dengan langkah 0,5\,N\,m untuk $\eta=0{,}4$; $0{,}5$; $0{,}6$.
+  \item \textbf{Variasi gaya dan panjang lengan:} $F=0$--$250$\,N untuk $r=0{,}15$; $0{,}20$; $0{,}25$\,m, dengan $\theta=90^\circ$ dan $\eta=0{,}5$.
+  \item \textbf{Variasi sudut tarikan:} $\theta=0^\circ$--$180^\circ$ dengan langkah $2^\circ$, dengan $r=0{,}20$\,m, $F=125$\,N, dan $\eta=0{,}5$.
+\end{enumerate}
+
+\subsection{Metode Verifikasi}
+Program diperiksa dengan dua cara yang saling bebas.
+\begin{enumerate}
+  \item \textbf{Perhitungan manual.} Kasus acuan dihitung dengan tangan, lalu hasilnya dibandingkan dengan keluaran program.
+  \item \textbf{Integrasi numerik.} Torsi dihitung ulang dengan menjumlahkan torsi $N$ cincin pada penampang, sesuai Persamaan~\eqref{eq:integral}, memakai titik tengah tiap cincin. Hasilnya dibandingkan dengan $T_b$ analitik untuk $N=2$ sampai $1024$. Jika rumus dan program benar, galat harus mengecil secara teratur ketika $N$ diperbesar.
+\end{enumerate}
+
+%======================================================================
+\section{Hasil dan Pembahasan}
+
+\subsection{Verifikasi dengan Perhitungan Manual}
+Kasus acuan memakai $r=0{,}20$\,m, $F=125$\,N, $\theta=90^\circ$, dan $\eta=0{,}5$.
+\begin{align*}
+  T   &= rF\sin\theta = (0{,}20)(125)(1) = 25{,}0\ \text{N\,m} = 25\,000\ \text{N\,mm},\\
+  T_b &= \eta T = 0{,}5\times25\,000 = 12\,500\ \text{N\,mm},\\
+  W_p &= \frac{\pi(6{,}466)^3}{16} = 53{,}09\ \text{mm}^3,\\
+  \tau &= \frac{T_b}{W_p} = \frac{12\,500}{53{,}09} = 235{,}4\ \text{MPa},\\
+  n   &= \frac{\tau_y}{\tau} = \frac{369{,}3}{235{,}4} = 1{,}57 .
+\end{align*}
+Jika gagang ditarik pada sudut $60^\circ$, torsinya turun menjadi $25\sin60^\circ=21{,}65$\,N\,m. Tegangan puntirnya menjadi 203,9\,MPa dan faktor keamanannya 1,81. Keluaran program untuk kedua kasus (\texttt{data/contoh\_manual.csv}) sama dengan hasil manual sampai angka penting terakhir.
+
+\subsection{Verifikasi dengan Integrasi Numerik}
+Tabel~\ref{tab:konvergensi} dan Gambar~\ref{fig:g5} menunjukkan torsi hasil penjumlahan cincin. Dengan dua cincin, galatnya 12,5\%. Galat turun menjadi seperempatnya setiap kali jumlah cincin digandakan, dan pada $N=1024$ galatnya tinggal $4{,}8\times10^{-7}$. Galat yang sebanding dengan $N^{-2}$ sesuai dengan sifat aturan titik tengah. Nilai numerik menuju 12\,500\,N\,mm, yaitu $T_b$ analitik. Hasil ini menunjukkan bahwa Persamaan~\eqref{eq:tau} konsisten dengan penjumlahan torsi pada Persamaan~\eqref{eq:integral}, dan bahwa program tidak mengandung kesalahan pada bagian ini.
+
+\begin{table}[H]
+\centering
+\caption{Konvergensi torsi hasil penjumlahan $N$ cincin terhadap nilai analitik $T_b=12\,500$\,N\,mm.}
+\label{tab:konvergensi}
+\begin{tabular}{rrr}
+\toprule
+$N$ cincin & $T_b$ numerik (N\,mm) & Galat relatif \\
+\midrule
+\input{tabel/konvergensi.tex}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\input{figures/g5.tex}
+\caption{Galat relatif integrasi numerik terhadap jumlah cincin. Kemiringan $-2$ pada skala log--log menunjukkan galat sebanding $N^{-2}$.}
+\label{fig:g5}
+\end{figure}
+
+\subsection{Pengaruh Torsi Pengencangan terhadap Tegangan Puntir}
+Gambar~\ref{fig:g1} dan Tabel~\ref{tab:tautorsi} menunjukkan hubungan torsi pengencangan dengan tegangan puntir. Hubungannya linear: torsi yang dua kali lebih besar menghasilkan tegangan dua kali lebih besar. Kemiringan garis bergantung pada $\eta$, yaitu 7,53; 9,42; dan 11,30\,MPa per N\,m untuk $\eta=0{,}4$; $0{,}5$; $0{,}6$. Kenaikan $\eta$ sebesar 0,1 menaikkan tegangan sekitar 20\%.
+
+Artinya, gesekan pada dudukan mur ikut menentukan tegangan puntir. Dudukan yang licin membuat $(1-\eta)$ mengecil sehingga lebih banyak torsi masuk ke batang baut. Pada torsi 25\,N\,m, tegangan puntir sudah melewati tegangan izin untuk $\eta=0{,}6$ (282,5\,MPa), tetapi masih aman untuk $\eta=0{,}4$ dan $0{,}5$.
+
+\begin{figure}[H]
+\centering
+\input{figures/g1.tex}
+\caption{Tegangan puntir maksimum pada batang baut terhadap torsi pengencangan untuk tiga nilai fraksi torsi $\eta$. Garis putus-putus menunjukkan kekuatan luluh geser $\tau_y$ dan tegangan izin $\tau_{\mathrm{izin}}$ ($n=1{,}5$).}
+\label{fig:g1}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Tegangan puntir (MPa) pada beberapa nilai torsi pengencangan.}
+\label{tab:tautorsi}
+\begin{tabular}{rrrr}
+\toprule
+$T$ (N\,m) & $\eta=0{,}4$ & $\eta=0{,}5$ & $\eta=0{,}6$ \\
+\midrule
+\input{tabel/tau_torsi.tex}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Pengaruh Panjang Lengan dan Gaya Tangan}
+Gambar~\ref{fig:g2} menunjukkan tegangan puntir terhadap gaya tangan untuk tiga panjang kunci. Tegangan hanya bergantung pada hasil kali $rF$. Karena itu, kunci yang lebih panjang mencapai tegangan yang sama dengan gaya yang lebih kecil. Dengan $\eta=0{,}5$, tegangan izin dicapai pada gaya 174\,N untuk kunci 0,15\,m, 131\,N untuk kunci 0,20\,m, dan hanya 105\,N untuk kunci 0,25\,m.
+
+Gaya 105\,N kira-kira sama dengan berat benda 10,7\,kg, sehingga mudah diberikan oleh tangan orang dewasa. Hasil ini menunjukkan mengapa kunci yang terlalu panjang mudah membuat baut kecil kelebihan torsi. Kunci yang lebih pendek atau kunci torsi yang disetel lebih aman untuk baut M8.
+
+\begin{figure}[H]
+\centering
+\input{figures/g2.tex}
+\caption{Tegangan puntir terhadap gaya tangan untuk tiga panjang lengan kunci ($\theta=90^\circ$, $\eta=0{,}5$).}
+\label{fig:g2}
+\end{figure}
+
+\subsection{Pengaruh Sudut Tarikan}
+Gambar~\ref{fig:g3} memperlihatkan pengaruh sudut tarikan pada kasus acuan. Torsi dan tegangan mengikuti bentuk $\sin\theta$ dan mencapai nilai terbesar pada $\theta=90^\circ$. Pada $\theta=60^\circ$ atau $120^\circ$, torsi turun 13,4\%. Pada $\theta=30^\circ$, torsi tinggal separuhnya. Jika gaya tangan tetap, tarikan miring hanya menurunkan tegangan, sehingga tidak membahayakan baut. Bahayanya justru baut kurang kencang, seperti pada contoh kunci torsi di modul \cite{modul}. Jika teknisi menambah gaya untuk mengimbangi tarikan miring tanpa membaca kunci torsi, risiko kelebihan torsi kembali muncul ketika gagang akhirnya ditarik tegak lurus.
+
+\begin{figure}[H]
+\centering
+\input{figures/g3.tex}
+\caption{Tegangan puntir (sumbu kiri) dan torsi kunci (sumbu kanan) terhadap sudut tarikan ($r=0{,}20$\,m, $F=125$\,N, $\eta=0{,}5$). Skala kedua sumbu disamakan sehingga kedua kurva berimpit, karena $\tau$ sebanding dengan $T$.}
+\label{fig:g3}
+\end{figure}
+
+\subsection{Sebaran Tegangan pada Penampang}
+Gambar~\ref{fig:g4} menunjukkan sebaran tegangan geser pada penampang inti untuk kasus acuan. Tegangan bernilai nol di sumbu dan naik linear sampai 235,4\,MPa di permukaan. Tanda negatif pada sisi kiri menunjukkan arah geser yang berlawanan di seberang sumbu. Karena tegangan terbesar berada di permukaan, bagian luar batang, yaitu kaki ulir, menjadi daerah paling kritis.
+
+\begin{figure}[H]
+\centering
+\input{figures/g4.tex}
+\caption{Sebaran tegangan geser sepanjang diameter penampang inti untuk kasus acuan ($T=25$\,N\,m, $\eta=0{,}5$).}
+\label{fig:g4}
+\end{figure}
+
+\subsection{Torsi Pengencangan Maksimum}
+Tabel~\ref{tab:batas} memuat torsi saat tegangan puntir mencapai luluh geser ($n=1$) dan torsi izin dengan $n=1{,}5$, yang dihitung dengan Persamaan~\eqref{eq:tbatas}. Tabel itu juga memuat gaya tangan izin untuk tiga panjang kunci.
+
+Untuk $\eta=0{,}5$, torsi izin adalah 26,1\,N\,m. Kasus acuan sebesar 25\,N\,m masih berada sedikit di bawah batas ini. Torsi izin berbanding terbalik dengan $\eta$, sehingga nilainya berkisar 21,8--32,7\,N\,m. Jika gesekan dudukan tidak diketahui, nilai terkecil sebaiknya dipakai sebagai batas aman.
+
+\begin{table}[H]
+\centering
+\caption{Torsi batas dan gaya tangan izin ($\theta=90^\circ$).}
+\label{tab:batas}
+\begin{tabular}{cccccc}
+\toprule
+ & \multicolumn{2}{c}{Torsi kunci (N\,m)} & \multicolumn{3}{c}{Gaya izin $F_{\mathrm{izin}}$ (N)} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-6}
+$\eta$ & luluh ($n=1$) & izin ($n=1{,}5$) & $r=0{,}15$\,m & $r=0{,}20$\,m & $r=0{,}25$\,m \\
+\midrule
+\input{tabel/torsi_batas.tex}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Ketidakpastian dan Kaitan dengan Instrumentasi}
+Ketidakpastian tegangan puntir dihitung dari Persamaan~\eqref{eq:tau} dengan kaidah kuadratik yang dipakai pada modul \cite{modul}:
+\begin{equation}
+  \frac{u(\tau)}{\tau}=\sqrt{\left(\frac{u(T)}{T}\right)^2+\left(\frac{u(\eta)}{\eta}\right)^2+\left(\frac{3\,u(d_3)}{d_3}\right)^2}.
+\end{equation}
+Tiga nilai masukan diasumsikan sebagai berikut:
+\begin{itemize}
+  \item ketidakpastian relatif kunci torsi 4\%;
+  \item $u(\eta)=0{,}1$, sesuai rentang 0,4--0,6;
+  \item $u(d_3)=0{,}02$\,mm.
+\end{itemize}
+Tabel~\ref{tab:ketidakpastian} menunjukkan bahwa ketidakpastian gabungannya 20,4\%. Sumbangan terbesar, sekitar 96\% varians, berasal dari $\eta$. Diameter inti masuk sebagai pangkat tiga, tetapi sumbangannya kecil karena ukurannya dapat diukur dengan teliti.
+
+\begin{table}[H]
+\centering
+\caption{Propagasi ketidakpastian tegangan puntir pada kasus acuan.}
+\label{tab:ketidakpastian}
+\begin{tabular}{lrr}
+\toprule
+Sumber & Ketidakpastian relatif (\%) & Pangsa varians (\%) \\
+\midrule
+\input{tabel/ketidakpastian.tex}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Hasil ini penting untuk rantai pengukuran. Kunci torsi hanya mengukur torsi total $T$ di mur, bukan torsi yang benar-benar memuntir batang. Mengganti kunci torsi dengan yang lebih teliti hampir tidak mengurangi ketidakpastian $\tau$. Pengukuran yang lebih bermakna adalah mengukur torsi batang secara langsung.
+
+Caranya adalah menempelkan \textit{strain gauge} pada batang baut untuk mendeteksi regangan puntir, lalu membaca sinyalnya dengan penguat jembatan Wheatstone dan mikrokontroler \cite{modul,klaus}. Cara lainnya adalah mengukur torsi total dan torsi gesek ulir secara terpisah, seperti pada percobaan Fukuoka dan Takaki \cite{fukuoka}. Kedua cara ini memiliki batas. \textit{Strain gauge} memiliki bias nol dan dipengaruhi suhu sehingga perlu dikalibrasi dengan torsi acuan. Penempatannya pada baut sekecil M8 juga sulit. Hasil pengukuran semacam itu dapat dipakai untuk menetapkan $\eta$ yang sesuai dengan pelumasan dan permukaan yang dipakai.
+
+\subsection{Keterbatasan Model}
+\begin{enumerate}
+  \item Tegangan tarik akibat gaya jepit diabaikan. Pada baut nyata, tegangan tarik dan tegangan puntir bekerja bersama, sehingga baut mulai luluh pada torsi yang lebih rendah daripada nilai di Tabel~\ref{tab:batas}. Karena itu, torsi batas pada laporan ini hanya berlaku sebagai batas terhadap puntiran.
+  \item Nilai $\eta$ diambil dari pembagian torsi umum dalam pustaka, bukan dari pengukuran pada baut yang diteliti.
+  \item Pemusatan tegangan pada kaki ulir dan perilaku plastis tidak dimodelkan.
+  \item Model belum dibandingkan dengan data eksperimen. Kesesuaian program dengan perhitungan manual dan integrasi numerik hanya membuktikan bahwa model dihitung dengan benar, bukan bahwa model sesuai dengan baut nyata.
+\end{enumerate}
+
+%======================================================================
+\section{Penutup}
+\subsection{Kesimpulan}
+\begin{enumerate}
+  \item Tegangan puntir pada batang baut M8\,$\times$\,1,25 naik linear terhadap torsi pengencangan menurut $\tau=16\eta T/(\pi d_3^3)$. Untuk $\eta=0{,}5$, kenaikannya 9,42\,MPa per N\,m. Torsi 25\,N\,m menghasilkan $\tau=235{,}4$\,MPa dengan faktor keamanan 1,57. Kenaikan $\eta$ sebesar 0,1 menaikkan tegangan sekitar 20\%.
+  \item Tegangan puntir bergantung pada hasil kali $rF\sin\theta$. Kunci yang lebih panjang mencapai tegangan izin dengan gaya yang lebih kecil, yaitu 174; 131; dan 105\,N untuk $r=0{,}15$; $0{,}20$; $0{,}25$\,m. Tarikan miring menurunkan torsi menurut $\sin\theta$, misalnya turun 13,4\% pada $60^\circ$, sehingga risikonya adalah baut kurang kencang.
+  \item Torsi pengencangan maksimum dengan faktor keamanan 1,5 adalah 32,7; 26,1; dan 21,8\,N\,m untuk $\eta=0{,}4$; $0{,}5$; $0{,}6$. Model telah diverifikasi dengan perhitungan manual dan integrasi numerik yang galatnya turun sebanding $N^{-2}$.
+\end{enumerate}
+
+\subsection{Saran}
+\begin{enumerate}
+  \item Nilai $\eta$ perlu diukur langsung, misalnya dengan \textit{strain gauge} pada batang baut atau dengan mengukur torsi gesek ulir, karena $\eta$ merupakan sumber ketidakpastian terbesar.
+  \item Model dapat dikembangkan dengan menambahkan tegangan tarik akibat gaya jepit agar batas torsi lebih mendekati kondisi nyata.
+  \item Hasil simulasi perlu dibandingkan dengan pengujian pengencangan baut M8 menggunakan kunci torsi yang telah dikalibrasi.
+\end{enumerate}
+
+%======================================================================
+\begin{thebibliography}{99}
+\bibitem{modul} A. Radhy, \textit{Modul Fisika Terapan --- Part 1: Dinamika Rotasi}, Edisi 1.0. Surabaya: Departemen Teknik Instrumentasi, Fakultas Vokasi, Institut Teknologi Sepuluh Nopember, 2026. Subbab 1.3--1.5 dan 1.9.
+\bibitem{halliday} D. Halliday, R. Resnick, and J. Walker, \textit{Fundamentals of Physics}, 10th ed. Hoboken, NJ, USA: John Wiley \& Sons, 2014.
+\bibitem{shigley} R. G. Budynas and J. K. Nisbett, \textit{Shigley's Mechanical Engineering Design}, 10th ed. New York, NY, USA: McGraw-Hill Education, 2015.
+\bibitem{iso724} International Organization for Standardization, \textit{ISO general purpose metric screw threads --- Basic dimensions}, ISO 724:2023. Geneva, Switzerland: ISO, 2023.
+\bibitem{iso898} International Organization for Standardization, \textit{Mechanical properties of fasteners made of carbon steel and alloy steel --- Part 1: Bolts, screws and studs with specified property classes}, ISO 898-1:2013. Geneva, Switzerland: ISO, 2013.
+\bibitem{rousseau} R. I. Rousseau and A.-H. Bouzid, ``The tightening and untightening modeling and simulation of bolted joints,'' \textit{Machines}, vol.~12, no.~9, art.~654, 2024, doi: \href{https://doi.org/10.3390/machines12090654}{10.3390/machines12090654}.
+\bibitem{cambridge} University of Cambridge, Engineering Department, ``Preload and its control,'' \textit{Engineering Design Information}. [Daring]. Tersedia: \url{https://www-mdp.eng.cam.ac.uk/web/library/enginfo/textbooks_dvd_only/DAN/threads/preload/preload.html}.
+\bibitem{croccolo} D. Croccolo, M. De Agostinis, S. Fini, G. Olmi, F. Robusto, O. Cavalli, and N. Vincenzi, ``Influence of the stiffness and frictional characteristics on the shank torque of screws in bolted joints,'' in \textit{Proc. 6th Int. Conf. Integrity--Reliability--Failure (IRF2018)}, Lisbon, Portugal, 2018, pp.~1003--1008.
+\bibitem{fukuoka} T. Fukuoka and T. Takaki, ``Mechanical behaviors of bolted joint during tightening using torque control,'' \textit{JSME International Journal Series A}, vol.~41, no.~2, pp.~185--191, 1998, doi: \href{https://doi.org/10.1299/jsmea.41.185}{10.1299/jsmea.41.185}.
+\bibitem{iso6789} International Organization for Standardization, \textit{Assembly tools for screws and nuts --- Hand torque tools --- Part 1: Requirements and methods for design conformance testing and quality conformance testing}, ISO 6789-1:2017. Geneva, Switzerland: ISO, 2017.
+\bibitem{klaus} L. Klaus and M. Kobusch, ``A new dynamic torque calibration device at PTB,'' \textit{Measurement: Sensors}, vol.~18, art.~100149, 2021, doi: \href{https://doi.org/10.1016/j.measen.2021.100149}{10.1016/j.measen.2021.100149}.
+\end{thebibliography}
+
+\end{document}
